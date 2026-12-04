@@ -1,0 +1,35 @@
+# dependencies
+node_modules
+
+# build
+dist
+*.tsbuildinfo
+
+# prisma generated client (npm install 시 postinstall로 다시 만든다)
+/src/generated/prisma
+
+# env — .env.example만 올린다
+.env
+.env.*
+!.env.example
+
+# logs
+logs
+*.log
+npm-debug.log*
+
+# test
+coverage
+
+# OS / IDE
+.DS_Store
+.idea
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# prisma init이 설치한 AI 도구용 스킬 (각자 설치)
+.agents
+.claude/skills
+.windsurf
+skills-lock.json
