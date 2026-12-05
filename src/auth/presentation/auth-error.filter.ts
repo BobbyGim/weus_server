@@ -25,6 +25,10 @@ const responses: Record<AuthErrorCode, [HttpStatus, string]> = {
   ],
   signup_disabled: [HttpStatus.FORBIDDEN, '지금은 가입할 수 없어요'],
   user_banned: [HttpStatus.FORBIDDEN, '이용이 정지된 계정이에요'],
+  rejoin_too_soon: [
+    HttpStatus.FORBIDDEN,
+    '탈퇴한 이메일은 7일이 지나야 다시 가입할 수 있어요',
+  ],
   auth_unavailable: [HttpStatus.BAD_GATEWAY, '잠시 후 다시 시도해 주세요'],
 };
 

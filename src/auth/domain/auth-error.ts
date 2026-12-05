@@ -9,6 +9,7 @@ export type AuthErrorCode =
   | 'too_many_requests'
   | 'signup_disabled'
   | 'user_banned'
+  | 'rejoin_too_soon'
   | 'auth_unavailable';
 
 export class AuthError extends Error {

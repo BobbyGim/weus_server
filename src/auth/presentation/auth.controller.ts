@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Headers,
   HttpCode,
   Ip,
@@ -8,9 +9,10 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AccountService } from '../application/account.service';
 import { AuthSession, SignUpResult } from '../domain/auth.entity';
 import { AuthGateway } from '../domain/auth.gateway';
-import { Authenticated } from '../supabase-auth.guard';
+import { Authenticated, CurrentUserId } from '../supabase-auth.guard';
 import { AuthErrorFilter } from './auth-error.filter';
 import { RefreshDto, SignInDto, SignUpDto } from './auth.dto';
 
@@ -18,7 +20,10 @@ import { RefreshDto, SignInDto, SignUpDto } from './auth.dto';
 @Controller('auth')
 @UseFilters(AuthErrorFilter)
 export class AuthController {
-  constructor(private readonly auth: AuthGateway) {}
+  constructor(
+    private readonly auth: AuthGateway,
+    private readonly account: AccountService,
+  ) {}
 
   /**
    * 이메일 회원가입
@@ -29,11 +34,11 @@ export class AuthController {
    * @throws {409} email_exists: 이미 가입된 이메일 (소셜 로그인으로 가입한 경우 포함)
    * @throws {400} weak_password: 비밀번호가 약함 / invalid_email: 쓸 수 없는 이메일
    * @throws {429} too_many_requests: 요청이 너무 많음 → 잠시 후 다시
-   * @throws {403} signup_disabled: 가입이 막혀 있음
+   * @throws {403} signup_disabled: 가입이 막혀 있음 / rejoin_too_soon: 탈퇴한 이메일, 7일이 안 지남
    */
   @Post('signup')
   signUp(@Body() body: SignUpDto, @Ip() ip: string): Promise<SignUpResult> {
-    return this.auth.signUp(body, { ip });
+    return this.account.signUp(body, { ip });
   }
 
   /**
@@ -78,5 +83,19 @@ export class AuthController {
     @Ip() ip: string,
   ): Promise<void> {
     await this.auth.signOut(authorization.slice('Bearer '.length), { ip });
+  }
+
+  /**
+   * 회원 탈퇴
+   *
+   * @remarks 계정을 지우지 않고 막는다: 다시 로그인할 수 없고 모든 기기의 refreshToken이 무효가 된다.
+   * 프로필·그룹 멤버십·글·댓글·일정은 그대로 남는다. 같은 이메일은 탈퇴 7일 뒤부터 새 계정으로 가입할 수 있다
+   * (예전 계정·데이터와 이어지지 않는다). 이미 받은 accessToken은 만료까지 남으니 앱은 저장한 토큰을 바로 지운다.
+   * 이미 탈퇴했으면 아무것도 하지 않는다.
+   */
+  @Delete('me')
+  @Authenticated()
+  async withdraw(@CurrentUserId() userId: string): Promise<void> {
+    await this.account.withdraw(userId);
   }
 }
