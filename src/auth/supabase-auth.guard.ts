@@ -1,11 +1,14 @@
 import {
+  applyDecorators,
   CanActivate,
   createParamDecorator,
   ExecutionContext,
   Injectable,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
@@ -51,3 +54,7 @@ export const CurrentUserId = createParamDecorator(
   (_: unknown, ctx: ExecutionContext) =>
     ctx.switchToHttp().getRequest<AuthedRequest>().userId!,
 );
+
+/** 로그인이 필요한 컨트롤러·메서드: 토큰 검증 + Swagger 자물쇠 표시 */
+export const Authenticated = () =>
+  applyDecorators(UseGuards(SupabaseAuthGuard), ApiBearerAuth());
