@@ -1,8 +1,7 @@
 import { Profile } from './profile.entity';
 
 export interface ProfileChanges {
-  name?: string;
-  nickname?: string;
+  nickname: string;
 }
 
 export type ProfileUpdateResult =
@@ -11,7 +10,7 @@ export type ProfileUpdateResult =
 
 export abstract class ProfileRepository {
   abstract findById(userId: string): Promise<Profile | null>;
-  /** 보낸 필드만 바꾸고, 바뀐 프로필을 돌려준다 */
+  /** 닉네임을 바꾸고, 바뀐 프로필을 돌려준다 */
   abstract update(
     userId: string,
     changes: ProfileChanges,

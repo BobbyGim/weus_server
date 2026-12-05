@@ -32,7 +32,7 @@ export class PrismaProfileRepository extends ProfileRepository {
     try {
       const profile = await this.db.profiles.update({
         where: { id: userId },
-        data: { name: changes.name, nickname: changes.nickname },
+        data: { nickname: changes.nickname },
         select,
       });
       return { ok: true, profile };

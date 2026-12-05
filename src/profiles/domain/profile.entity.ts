@@ -1,6 +1,6 @@
 /** 내 프로필 */
 export class Profile {
-  /** 이름 (가입할 때 입력) */
+  /** 이름 (가입할 때 입력, 바꿀 수 없다) */
   name: string;
   /** 가입 이메일 */
   email: string;
