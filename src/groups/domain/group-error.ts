@@ -1,4 +1,4 @@
-import { JoinRequestStatus } from './group';
+import { JoinRequestStatus } from './group.entity';
 
 /** 기존 RPC가 `raise exception '<코드>'`로 던지던 코드 그대로 */
 export type GroupErrorCode =
@@ -9,9 +9,15 @@ export type GroupErrorCode =
   | 'request_not_found'
   | 'not_owner'
   | 'cannot_remove_self'
+  | 'cannot_target_self'
+  | 'member_not_found'
   | 'invalid_category'
   | 'duplicate_category'
-  | 'not_group_member';
+  | 'not_group_member'
+  | 'post_not_found'
+  | 'invalid_parent_comment'
+  | 'comment_not_found'
+  | 'schedule_not_found';
 
 export class GroupError extends Error {
   constructor(readonly code: GroupErrorCode) {

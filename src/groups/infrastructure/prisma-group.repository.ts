@@ -1,26 +1,33 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
+import { MemoryCache, MINUTE } from '../../common/memory-cache';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
-  GroupHeader,
+  GroupCategory,
+  Counted,
+  GroupChanges,
+  GroupDetail,
+  GroupFeed,
   GroupPreview,
-  GroupSearchResult,
   GroupSummary,
   JoinRequestStatus,
   LockedJoinRequest,
-  MemberProfile,
   MemberRole,
   MyJoinRequest,
   NewGroup,
-  NewPost,
   PendingJoinRequest,
   PostSummary,
   SearchParams,
-} from '../domain/group';
-import { GroupError } from '../domain/group-error';
+} from '../domain/group.entity';
 import { GroupRepository } from '../domain/group.repository';
+import { isUniqueViolation } from '../../prisma/prisma-errors';
+import { isActiveMember } from './sql';
+import { CATEGORY_ERRORS, toTriggerError } from './trigger-errors';
 
 type Db = PrismaService | Prisma.TransactionClient;
+
+// 트랜잭션마다 레포지토리를 새로 만들어서 캐시는 파일 단위로 둔다
+const cache = new MemoryCache();
 
 /**
  * postgres 롤로 붙어 RLS가 적용되지 않는다. 권한 확인은 application 레이어에서 한다.
@@ -46,6 +53,18 @@ export class PrismaGroupRepository extends GroupRepository {
 
   async isOwner(groupId: number, userId: string) {
     return (await this.findActiveRole(groupId, userId)) === 'owner';
+  }
+
+  async isManager(groupId: number, userId: string) {
+    const role = await this.findActiveRole(groupId, userId);
+    return role === 'owner' || role === 'admin';
+  }
+
+  async setRole(groupId: number, userId: string, role: MemberRole) {
+    await this.db.group_members.updateMany({
+      where: { group_id: groupId, user_id: userId, left_at: null },
+      data: { role },
+    });
   }
 
   async findActiveRole(groupId: number, userId: string) {
@@ -97,25 +116,36 @@ export class PrismaGroupRepository extends GroupRepository {
     userId: string,
     afterId: number | undefined,
     limit: number,
-  ) {
-    const rows = await this.db.$queryRaw<GroupRow[]>`
-      select g.id, g.name, g.description, g.categories, g.member_count,
-        case when m.role = 'owner' then (
-          select count(*)::int from public.group_join_requests r
-          where r.group_id = g.id and r.status = 'pending'
-        ) else 0 end as pending_request_count
-      from public.group_members m
-      join public.groups g on g.id = m.group_id
-      where m.user_id = ${userId}::uuid
-        and m.left_at is null
-        and g.deleted_at is null
-        and (${afterId ?? null}::bigint is null or g.id < ${afterId ?? null}::bigint)
-      order by g.id desc
-      limit ${limit}`;
-    return rows.map((r): GroupSummary => ({
-      ...toGroup(r),
-      pendingRequestCount: r.pending_request_count!,
-    }));
+  ): Promise<Counted<GroupSummary>> {
+    // 전체 수 + 커서 다음 묶음을 한 번에
+    const [r] = await this.db.$queryRaw<
+      { total: number; items: GroupSummary[] }[]
+    >`
+      with mine as (
+        select g.id, g.name, g.description, g.categories, g.member_count, m.role
+        from public.group_members m
+        join public.groups g on g.id = m.group_id
+        where m.user_id = ${userId}::uuid
+          and m.left_at is null
+          and g.deleted_at is null
+      )
+      select
+        (select count(*)::int from mine) as total,
+        coalesce((
+          select json_agg(t order by t.id desc) from (
+            select id, name, description, categories,
+              member_count as "memberCount",
+              case when role in ('owner', 'admin') then (
+                select count(*)::int from public.group_join_requests r
+                where r.group_id = mine.id and r.status = 'pending'
+              ) else 0 end as "pendingRequestCount"
+            from mine
+            where ${afterId ?? null}::bigint is null or id < ${afterId ?? null}::bigint
+            order by id desc
+            limit ${limit}
+          ) t
+        ), '[]'::json) as items`;
+    return r;
   }
 
   async findGroupIdByClientId(userId: string, clientId: string) {
@@ -153,34 +183,51 @@ export class PrismaGroupRepository extends GroupRepository {
       });
     } catch (e) {
       if (isUniqueViolation(e)) return null;
-      throw toTriggerError(e);
+      throw toTriggerError(e, CATEGORY_ERRORS);
     }
   }
 
-  async searchPublicGroups(userId: string, p: SearchParams) {
+  async searchPublicGroups(
+    userId: string,
+    p: SearchParams,
+  ): Promise<Counted<GroupPreview>> {
     // 검색어의 \ % _ 는 글자 그대로
     const q = p.query.replace(/[\\%_]/g, (c) => `\\${c}`);
-    const rows = await this.db.$queryRaw<GroupRow[]>`
-      select g.id, g.name, g.description, g.categories, g.member_count,
-        false as is_member,
-        exists (
-          select 1 from public.group_join_requests r
-          where r.group_id = g.id and r.user_id = ${userId}::uuid and r.status = 'pending'
-        ) as is_pending
-      from public.groups g
-      where g.is_public
-        and g.deleted_at is null
-        and not exists (
-          select 1 from public.group_members m
-          where m.group_id = g.id and m.user_id = ${userId}::uuid and m.left_at is null
-        )
-        and (${q} = '' or lower(g.name) like '%' || ${q} || '%')
-        and (${p.category ?? null}::text is null or g.categories @> array[${p.category ?? null}::text])
-        and (${p.afterId ?? null}::bigint is null
-          or (g.member_count, g.id) < (${p.afterCount ?? null}::int, ${p.afterId ?? null}::bigint))
-      order by g.member_count desc, g.id desc
-      limit ${p.limit}`;
-    return rows.map(toSearchResult);
+    // 조건에 맞는 전체 수 + 커서 다음 묶음을 한 번에
+    const [r] = await this.db.$queryRaw<
+      { total: number; items: GroupPreview[] }[]
+    >`
+      with matched as (
+        select g.id, g.name, g.description, g.categories, g.member_count
+        from public.groups g
+        where g.is_public
+          and g.deleted_at is null
+          and not exists (
+            select 1 from public.group_members m
+            where m.group_id = g.id and m.user_id = ${userId}::uuid and m.left_at is null
+          )
+          and (${q} = '' or lower(g.name) like '%' || ${q} || '%')
+          and (${p.category ?? null}::text is null or g.categories @> array[${p.category ?? null}::text])
+      )
+      select
+        (select count(*)::int from matched) as total,
+        coalesce((
+          select json_agg(t order by t."memberCount" desc, t.id desc) from (
+            select id, name, description, categories,
+              member_count as "memberCount",
+              false as "isMember",
+              exists (
+                select 1 from public.group_join_requests r
+                where r.group_id = matched.id and r.user_id = ${userId}::uuid and r.status = 'pending'
+              ) as "isPending"
+            from matched
+            where ${p.afterId ?? null}::bigint is null
+              or (member_count, id) < (${p.afterCount ?? null}::int, ${p.afterId ?? null}::bigint)
+            order by member_count desc, id desc
+            limit ${p.limit}
+          ) t
+        ), '[]'::json) as items`;
+    return r;
   }
 
   async findPreviewByCode(userId: string, inviteCode: string) {
@@ -189,16 +236,7 @@ export class PrismaGroupRepository extends GroupRepository {
         ${membershipColumns(userId)}
       from public.groups g
       where g.invite_code = ${inviteCode} and g.deleted_at is null`;
-    if (!r) return null;
-    const { name, description, memberCount, isMember, isPending } =
-      toSearchResult(r);
-    return {
-      name,
-      description,
-      memberCount,
-      isMember,
-      isPending,
-    } satisfies GroupPreview;
+    return r ? toPreview(r) : null;
   }
 
   async findPublicGroup(userId: string, groupId: number) {
@@ -207,7 +245,7 @@ export class PrismaGroupRepository extends GroupRepository {
         ${membershipColumns(userId)}
       from public.groups g
       where g.id = ${groupId} and g.is_public and g.deleted_at is null`;
-    return r ? toSearchResult(r) : null;
+    return r ? toPreview(r) : null;
   }
 
   async findActiveGroupIdByCode(inviteCode: string) {
@@ -225,45 +263,95 @@ export class PrismaGroupRepository extends GroupRepository {
     return n > 0;
   }
 
-  async findMemberProfiles(groupId: number) {
-    // 나간 멤버, 글·댓글 작성자도 이름을 보여줘야 해서 함께 모은다
-    const rows = await this.db.$queryRaw<
-      { user_id: string; name: string; nickname: string; is_member: boolean }[]
-    >`
-      with people as (
-        select m.user_id from public.group_members m where m.group_id = ${groupId}
-        union
-        select p.author_id from public.group_posts p where p.group_id = ${groupId}
-        union
-        select c.author_id from public.group_post_comments c where c.group_id = ${groupId}
-      )
-      select pr.id as user_id, pr.name, pr.nickname,
-        exists (
-          select 1 from public.group_members m
-          where m.group_id = ${groupId} and m.user_id = pr.id and m.left_at is null
-        ) as is_member
-      from people
-      join public.profiles pr on pr.id = people.user_id`;
-    return rows.map((r): MemberProfile => ({
-      userId: r.user_id,
-      name: r.name,
-      nickname: r.nickname,
-      isMember: r.is_member,
-    }));
+  /** 관리자만 바꾸는 표라 5분 캐시 (바꾸면 최대 5분 늦게 반영) */
+  findCategories(): Promise<GroupCategory[]> {
+    return cache.wrap('categories', 5 * MINUTE, () =>
+      this.db.group_categories.findMany({
+        select: { id: true, name: true },
+        orderBy: { sort_order: 'asc' },
+      }),
+    );
   }
 
-  async findHeader(groupId: number): Promise<GroupHeader | null> {
-    const g = await this.db.groups.findUnique({
-      where: { id: groupId },
-      select: { name: true, categories: true, member_count: true },
-    });
-    return (
-      g && {
-        name: g.name,
-        categories: g.categories,
-        memberCount: g.member_count,
-      }
-    );
+  async findDetail(groupId: number, userId: string) {
+    // 그룹과 현재 멤버(프로필 포함)를 한 번에
+    const [g] = await this.db.$queryRaw<
+      {
+        id: bigint;
+        name: string;
+        description: string;
+        invite_code: string;
+        categories: string[];
+        is_public: boolean;
+        member_count: number;
+        members: {
+          userId: string;
+          role: MemberRole;
+          name: string | null;
+          nickname: string | null;
+        }[];
+      }[]
+    >`
+      select g.id, g.name, g.description, g.invite_code, g.categories, g.is_public, g.member_count,
+        coalesce((
+          select json_agg(
+            json_build_object(
+              'userId', m.user_id, 'role', m.role,
+              'name', p.name, 'nickname', p.nickname
+            )
+            order by (m.role = 'owner') desc, (m.role = 'admin') desc, m.joined_at
+          )
+          from public.group_members m
+          left join public.profiles p on p.id = m.user_id
+          where m.group_id = g.id and m.left_at is null
+        ), '[]'::json) as members
+      from public.groups g
+      where g.id = ${groupId} and g.deleted_at is null`;
+    if (!g) return null;
+
+    // 카테고리 이름은 5분 캐시한 표에서 (표 정렬 순서대로)
+    const allCategories = await this.findCategories();
+
+    const me = g.members.find((m) => m.userId === userId);
+    return {
+      id: Number(g.id),
+      name: g.name,
+      description: g.description,
+      inviteCode: g.invite_code,
+      categories: g.categories,
+      categoryNames: allCategories
+        .filter((c) => g.categories.includes(c.id))
+        .map((c) => c.name),
+      isPublic: g.is_public,
+      memberCount: g.member_count,
+      isOwner: me?.role === 'owner',
+      // 멤버가 아니면 서비스가 not_group_member로 막으므로 이 값은 나가지 않는다
+      myRole: me?.role ?? 'member',
+      members: g.members.map((m) => ({
+        userId: m.userId,
+        name: m.name,
+        nickname: m.nickname,
+        isOwner: m.role === 'owner',
+        role: m.role,
+        isMe: m.userId === userId,
+      })),
+    } satisfies GroupDetail;
+  }
+
+  async updateGroup(groupId: number, changes: GroupChanges) {
+    try {
+      await this.db.groups.update({
+        where: { id: groupId },
+        data: {
+          name: changes.name,
+          description: changes.description,
+          categories: changes.categories,
+          is_public: changes.isPublic,
+        },
+      });
+    } catch (e) {
+      throw toTriggerError(e, CATEGORY_ERRORS);
+    }
   }
 
   async lockGroup(groupId: number) {
@@ -280,71 +368,51 @@ export class PrismaGroupRepository extends GroupRepository {
 
   // ── 글 ──
 
-  async findPosts(
+  async findFeed(
     groupId: number,
     userId: string,
-    beforeId: number | undefined,
-    limit: number,
-  ) {
-    const rows = await this.db.$queryRaw<
+    { beforeId, limit }: { beforeId?: number; limit: number },
+  ): Promise<GroupFeed> {
+    // 멤버 확인 + 전체 글 수 + 글 목록을 한 번에
+    const [r] = await this.db.$queryRaw<
       {
-        id: bigint;
-        title: string;
-        author_name: string | null;
-        is_mine: boolean | null;
-        comment_count: number;
-        created_at: Date;
+        is_member: boolean;
+        total: number;
+        posts: (Omit<PostSummary, 'createdAt'> & { createdAt: string })[];
       }[]
     >`
-      select p.id, p.title, pr.name as author_name,
-        p.author_id = ${userId}::uuid as is_mine,
-        (
-          select count(*)::int from public.group_post_comments c
-          where c.post_id = p.id and c.deleted_at is null
-        ) as comment_count,
-        p.created_at
-      from public.group_posts p
-      left join public.profiles pr on pr.id = p.author_id
-      where p.group_id = ${groupId}
-        and p.deleted_at is null
-        and (${beforeId ?? null}::bigint is null or p.id < ${beforeId ?? null}::bigint)
-      order by p.id desc
-      limit ${limit}`;
-    return rows.map((r): PostSummary => ({
-      id: Number(r.id),
-      title: r.title,
-      authorName: r.author_name,
-      isMine: r.is_mine ?? false,
-      commentCount: r.comment_count,
-      createdAt: r.created_at,
-    }));
-  }
+      with me as (select ${isActiveMember(groupId, userId)} as ok)
+      select
+        (select ok from me) as is_member,
+        case when (select ok from me) then (
+          select count(*)::int from public.group_posts p
+          where p.group_id = ${groupId} and p.deleted_at is null
+        ) else 0 end as total,
+        coalesce((
+          select json_agg(t order by t.id desc) from (
+            select p.id, p.title, pr.name as "authorName",
+              coalesce(p.author_id = ${userId}::uuid, false) as "isMine",
+              (
+                select count(*)::int from public.group_post_comments c
+                where c.post_id = p.id and c.deleted_at is null
+              ) as "commentCount",
+              p.created_at as "createdAt"
+            from public.group_posts p
+            left join public.profiles pr on pr.id = p.author_id
+            where (select ok from me)
+              and p.group_id = ${groupId}
+              and p.deleted_at is null
+              and (${beforeId ?? null}::bigint is null or p.id < ${beforeId ?? null}::bigint)
+            order by p.id desc
+            limit ${limit}
+          ) t
+        ), '[]'::json) as posts`;
 
-  async findPostIdByClientId(userId: string, clientId: string) {
-    const p = await this.db.group_posts.findFirst({
-      where: { author_id: userId, client_id: clientId },
-      select: { id: true },
-    });
-    return p ? Number(p.id) : null;
-  }
-
-  async insertPost(groupId: number, userId: string, post: NewPost) {
-    try {
-      const { id } = await this.db.group_posts.create({
-        data: {
-          group_id: groupId,
-          author_id: userId,
-          title: post.title,
-          description: post.description,
-          client_id: post.clientId,
-        },
-        select: { id: true },
-      });
-      return Number(id);
-    } catch (e) {
-      if (isUniqueViolation(e)) return null;
-      throw e;
-    }
+    return {
+      isMember: r.is_member,
+      total: r.total,
+      posts: r.posts.map((p) => ({ ...p, createdAt: new Date(p.createdAt) })),
+    };
   }
 
   // ── 가입 신청 ──
@@ -457,20 +525,8 @@ const toGroup = (r: GroupRow) => ({
   memberCount: r.member_count,
 });
 
-const toSearchResult = (r: GroupRow): GroupSearchResult => ({
+const toPreview = (r: GroupRow): GroupPreview => ({
   ...toGroup(r),
   isMember: r.is_member!,
   isPending: r.is_pending!,
 });
-
-const isUniqueViolation = (e: unknown) =>
-  e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
-
-/** groups_check_categories 트리거의 raise exception을 도메인 에러로 */
-function toTriggerError(e: unknown) {
-  const message = e instanceof Error ? e.message : '';
-  for (const code of ['invalid_category', 'duplicate_category'] as const) {
-    if (message.includes(code)) return new GroupError(code);
-  }
-  return e;
-}

@@ -3,7 +3,7 @@ import {
   JoinRequestStatus,
   MyJoinRequest,
   PendingJoinRequest,
-} from '../domain/group';
+} from '../domain/group.entity';
 import { GroupError, shouldDecide } from '../domain/group-error';
 import { GroupRepository } from '../domain/group.repository';
 import { normalizeCode } from './group.service';
@@ -34,12 +34,12 @@ export class JoinRequestService {
     return this.repo.findMyPendingJoinRequests(userId);
   }
 
-  /** pending_join_requests: 그룹장이 아니면 빈 목록 (RPC와 같다) */
+  /** pending_join_requests: 그룹장·관리자가 아니면 빈 목록 (RPC와 같다) */
   async pending(
     userId: string,
     groupId: number,
   ): Promise<PendingJoinRequest[]> {
-    if (!(await this.repo.isOwner(groupId, userId))) return [];
+    if (!(await this.repo.isManager(groupId, userId))) return [];
     return this.repo.findPendingJoinRequests(groupId);
   }
 
@@ -55,20 +55,20 @@ export class JoinRequestService {
     );
   }
 
-  /** approve_join_request: 그룹장만, 승인하면 멤버로 들인다 */
+  /** approve_join_request: 그룹장·관리자만, 승인하면 멤버로 들인다 */
   approve(userId: string, requestId: number): Promise<void> {
     return this.decide(
       requestId,
       'approved',
-      (req, repo) => repo.isOwner(req.groupId, userId),
+      (req, repo) => repo.isManager(req.groupId, userId),
       (req, repo) => repo.addOrRejoinMember(req.groupId, req.userId),
     );
   }
 
-  /** reject_join_request: 그룹장만 */
+  /** reject_join_request: 그룹장·관리자만 */
   reject(userId: string, requestId: number): Promise<void> {
     return this.decide(requestId, 'rejected', (req, repo) =>
-      repo.isOwner(req.groupId, userId),
+      repo.isManager(req.groupId, userId),
     );
   }
 
