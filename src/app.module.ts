@@ -11,6 +11,7 @@ import {
 } from './common/api-response';
 import { GroupsModule } from './groups/groups.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PrayersModule } from './prayers/prayers.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { SchedulesModule } from './schedules/schedules.module';
 
@@ -23,6 +24,7 @@ import { SchedulesModule } from './schedules/schedules.module';
     SchedulesModule,
     ProfilesModule,
     BannersModule,
+    PrayersModule,
   ],
   controllers: [AppController],
   providers: [
