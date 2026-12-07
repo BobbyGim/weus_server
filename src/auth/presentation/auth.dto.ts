@@ -29,11 +29,14 @@ export class SignUpDto {
 
 export class SignInDto {
   /**
-   * 로그인 이메일
-   * @example "user@example.com"
+   * 로그인 이메일 (예시는 테스트 계정)
+   * @example "tester@naver.com"
    */
   @Transform(trimLower) @IsEmail() email!: string;
-  /** 비밀번호 */
+  /**
+   * 비밀번호
+   * @example "124312"
+   */
   @IsString() @IsNotEmpty() password!: string;
 }
 
