@@ -32,6 +32,7 @@ Nest 11에 맞춰 고정했다. 최신으로 올리지 말 것.
 | `@nestjs/swagger` | 11 | 12는 Nest 12 전용 |
 | `@nestjs/config` | 4 | 12는 ESM 전용이라 Jest가 못 읽는다 |
 | `jose` | 5 | 6은 ESM 전용이라 Jest가 못 읽는다 |
+| `@nestjs/schedule` | 6 | 12는 ESM 전용이라 Jest가 못 읽는다 |
 
 ## 더 자세한 규칙
 
