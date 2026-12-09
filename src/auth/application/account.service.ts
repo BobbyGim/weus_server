@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { ClientContext, SignUpResult } from '../domain/auth.entity';
 import { AuthError } from '../domain/auth-error';
 import { AuthGateway } from '../domain/auth.gateway';
@@ -9,6 +10,8 @@ export const REJOIN_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger(AccountService.name);
+
   constructor(
     private readonly auth: AuthGateway,
     private readonly withdrawals: WithdrawalRepository,
@@ -27,5 +30,13 @@ export class AccountService {
 
   withdraw(userId: string): Promise<void> {
     return this.withdrawals.withdraw(userId);
+  }
+
+  /** 재가입 제한(7일)이 끝난 탈퇴 계정의 개인정보를 지운다. 계정·글은 남는다 */
+  @Cron('0 4 * * *', { timeZone: 'Asia/Seoul' })
+  async anonymizeWithdrawn(now = new Date()): Promise<void> {
+    const before = new Date(now.getTime() - REJOIN_WAIT_MS);
+    const count = await this.withdrawals.anonymizeWithdrawnBefore(before);
+    if (count > 0) this.logger.log(`탈퇴 계정 ${count}개 익명화`);
   }
 }

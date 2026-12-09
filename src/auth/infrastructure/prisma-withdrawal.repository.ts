@@ -42,4 +42,34 @@ export class PrismaWithdrawalRepository extends WithdrawalRepository {
       ) as found`;
     return row.found;
   }
+
+  async anonymizeWithdrawnBefore(before: Date): Promise<number> {
+    // 한 문장이라 원자적이다. withdrawn_email을 지우니 같은 계정은 다시 잡히지 않는다
+    const [row] = await this.db.$queryRaw<{ n: number }[]>`
+      with target as (
+        select id from auth.users
+        where raw_app_meta_data ? 'withdrawn_email'
+          and (raw_app_meta_data ->> 'withdrawn_at')::timestamptz <= ${before}
+        for update skip locked
+      ), u as (
+        update auth.users set
+          raw_app_meta_data = (raw_app_meta_data - 'withdrawn_email')
+            || jsonb_build_object('anonymized_at', now()),
+          raw_user_meta_data = '{}'::jsonb,
+          phone = null
+        where id in (select id from target)
+      ), i as (
+        update auth.identities set
+          identity_data = jsonb_build_object('sub', user_id::text, 'email', user_id::text || '@withdrawn.invalid')
+        where user_id in (select id from target)
+      ), p as (
+        -- 닉네임은 유니크·2~20자라 id로 만든다
+        update public.profiles set
+          name = '탈퇴한 사용자',
+          nickname = '탈퇴' || left(replace(id::text, '-', ''), 18)
+        where id in (select id from target)
+      )
+      select count(*)::int as n from target`;
+    return row.n;
+  }
 }

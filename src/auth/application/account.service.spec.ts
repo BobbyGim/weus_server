@@ -41,3 +41,17 @@ describe('AccountService.signUp', () => {
     expect(auth.signUp).toHaveBeenCalled();
   });
 });
+
+describe('AccountService.anonymizeWithdrawn', () => {
+  it('재가입 제한이 끝난 시점(지금-7일) 이전 탈퇴만 익명화한다', async () => {
+    const anonymizeWithdrawnBefore = jest.fn().mockResolvedValue(0);
+    const service = new AccountService(
+      {} as AuthGateway,
+      { anonymizeWithdrawnBefore } as unknown as WithdrawalRepository,
+    );
+    await service.anonymizeWithdrawn(NOW);
+    expect(anonymizeWithdrawnBefore).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - REJOIN_WAIT_MS),
+    );
+  });
+});
