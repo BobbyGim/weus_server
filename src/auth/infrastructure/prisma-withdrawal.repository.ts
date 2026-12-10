@@ -25,6 +25,11 @@ export class PrismaWithdrawalRepository extends WithdrawalRepository {
         where id = ${userId}::uuid
           and not coalesce(raw_app_meta_data, '{}'::jsonb) ? 'withdrawn_at'`;
       if (updated === 0) return;
+      // Supabase는 가입할 때 identities.email(identity_data의 email)로도 중복을 찾는다. 여기도 비켜야 같은 이메일로 다시 가입된다
+      await tx.$executeRaw`
+        update auth.identities
+        set identity_data = identity_data || jsonb_build_object('email', ${placeholder}::text)
+        where user_id = ${userId}::uuid`;
       await tx.$executeRaw`update public.profiles set email = ${placeholder} where id = ${userId}::uuid`;
       // 세션을 지우면 refreshToken도 함께 지워진다. 남은 accessToken은 만료까지 유효하다
       await tx.$executeRaw`delete from auth.sessions where user_id = ${userId}::uuid`;
