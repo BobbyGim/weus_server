@@ -8,8 +8,8 @@ import type { Response } from 'express';
 import { sendError } from '../../common/api-response';
 import { AuthError, AuthErrorCode } from '../domain/auth-error';
 
-/** 메시지는 Flutter 앱의 기존 로그인 문구와 같다 */
-const responses: Record<AuthErrorCode, [HttpStatus, string]> = {
+/** 메시지는 Flutter 앱의 기존 로그인 문구와 같다. Swagger 예시도 이 표를 쓴다 */
+export const AUTH_ERRORS: Record<AuthErrorCode, [HttpStatus, string]> = {
   email_exists: [HttpStatus.CONFLICT, '이미 가입된 이메일이에요'],
   invalid_credentials: [
     HttpStatus.UNAUTHORIZED,
@@ -36,7 +36,7 @@ const responses: Record<AuthErrorCode, [HttpStatus, string]> = {
 @Catch(AuthError)
 export class AuthErrorFilter implements ExceptionFilter {
   catch(error: AuthError, host: ArgumentsHost) {
-    const [status, message] = responses[error.code];
+    const [status, message] = AUTH_ERRORS[error.code];
     sendError(
       host.switchToHttp().getResponse<Response>(),
       status,

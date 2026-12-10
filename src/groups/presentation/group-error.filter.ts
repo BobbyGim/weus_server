@@ -8,7 +8,8 @@ import type { Response } from 'express';
 import { sendError } from '../../common/api-response';
 import { GroupError, GroupErrorCode } from '../domain/group-error';
 
-const responses: Record<GroupErrorCode, [HttpStatus, string]> = {
+/** Swagger 예시도 이 표를 쓴다 */
+export const GROUP_ERRORS: Record<GroupErrorCode, [HttpStatus, string]> = {
   group_not_found: [HttpStatus.NOT_FOUND, '초대 코드에 맞는 그룹이 없어요'],
   not_group_member: [HttpStatus.NOT_FOUND, '그룹을 찾을 수 없어요'],
   request_not_found: [HttpStatus.NOT_FOUND, '신청을 찾을 수 없어요'],
@@ -40,7 +41,7 @@ const responses: Record<GroupErrorCode, [HttpStatus, string]> = {
 @Catch(GroupError)
 export class GroupErrorFilter implements ExceptionFilter {
   catch(error: GroupError, host: ArgumentsHost) {
-    const [status, message] = responses[error.code];
+    const [status, message] = GROUP_ERRORS[error.code];
     sendError(
       host.switchToHttp().getResponse<Response>(),
       status,

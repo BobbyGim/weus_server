@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { COMMON_ERRORS } from '../common/api-response';
 
 type AuthedRequest = Request & { userId?: string };
 
@@ -33,7 +34,7 @@ export class SupabaseAuthGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const [type, token] = req.headers.authorization?.split(' ') ?? [];
-    if (type !== 'Bearer' || !token) throw new UnauthorizedException();
+    if (type !== 'Bearer' || !token) throw unauthorized();
 
     try {
       const { payload } = await jwtVerify(token, this.jwks, {
@@ -44,10 +45,16 @@ export class SupabaseAuthGuard implements CanActivate {
       req.userId = payload.sub;
       return true;
     } catch {
-      throw new UnauthorizedException();
+      throw unauthorized();
     }
   }
 }
+
+const unauthorized = () =>
+  new UnauthorizedException({
+    code: 'unauthorized',
+    message: COMMON_ERRORS.unauthorized,
+  });
 
 /** SupabaseAuthGuard가 확인한 사용자 id */
 export const CurrentUserId = createParamDecorator(

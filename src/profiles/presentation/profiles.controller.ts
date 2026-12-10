@@ -12,6 +12,17 @@ import { Profile } from '../domain/profile.entity';
 import { ProfileRepository } from '../domain/profile.repository';
 import { UpdateProfileDto } from './profile.dto';
 
+export const PROFILE_ERRORS = {
+  nickname_taken: '이미 쓰는 닉네임이에요',
+  not_found: '프로필을 찾을 수 없어요',
+};
+
+const profileNotFound = () =>
+  new NotFoundException({
+    code: 'not_found',
+    message: PROFILE_ERRORS.not_found,
+  });
+
 @ApiTags('profiles')
 @Controller('me')
 @Authenticated()
@@ -27,7 +38,7 @@ export class ProfilesController {
   @Get('profile')
   async mine(@CurrentUserId() userId: string): Promise<Profile> {
     const profile = await this.profiles.findById(userId);
-    if (!profile) throw new NotFoundException();
+    if (!profile) throw profileNotFound();
     return profile;
   }
 
@@ -50,9 +61,9 @@ export class ProfilesController {
     if (result.reason === 'nickname_taken') {
       throw new ConflictException({
         code: 'nickname_taken',
-        message: '이미 쓰는 닉네임이에요',
+        message: PROFILE_ERRORS.nickname_taken,
       });
     }
-    throw new NotFoundException();
+    throw profileNotFound();
   }
 }

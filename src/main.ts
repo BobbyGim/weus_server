@@ -6,6 +6,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { wrapInEnvelope } from './common/swagger';
+import { ERROR_MESSAGES } from './error-messages';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -55,7 +56,7 @@ async function bootstrap() {
     .addTag('banners', '홈 배너')
     .build();
   SwaggerModule.setup('docs', app, () =>
-    wrapInEnvelope(SwaggerModule.createDocument(app, config)),
+    wrapInEnvelope(SwaggerModule.createDocument(app, config), ERROR_MESSAGES),
   );
 
   await app.listen(process.env.PORT ?? 4000);

@@ -17,6 +17,10 @@ import {
   SavePrayerDto,
 } from './prayer.dto';
 
+export const PRAYER_ERRORS = {
+  invalid_range: '기간이 올바르지 않아요 (일별은 최대 366일)',
+};
+
 @ApiTags('prayers')
 @Controller('me/prayers')
 @Authenticated()
@@ -41,7 +45,7 @@ export class PrayersController {
     if (span < 1 || (period === 'day' && span > 366)) {
       throw new BadRequestException({
         code: 'invalid_range',
-        message: '기간이 올바르지 않아요 (일별은 최대 366일)',
+        message: PRAYER_ERRORS.invalid_range,
       });
     }
     const days = await this.prayers.periodTotals(userId, period, from, to);

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
 type Schema = Record<string, unknown>;
@@ -8,7 +9,10 @@ interface Operation {
   security?: unknown[];
   responses?: Record<
     string,
-    { description?: string; content?: Record<string, { schema: Schema }> }
+    {
+      description?: string;
+      content?: Record<string, { schema: Schema; examples?: Schema }>;
+    }
   >;
 }
 
@@ -25,9 +29,13 @@ const BAD_REQUEST =
 /**
  * 컨트롤러는 data만 돌려주고 ResponseEnvelopeInterceptor가 감싼다. 문서도 같게 만든다.
  * - 2xx 응답 스키마를 { success, timestamp, data }로 감싼다
- * - 에러 응답(@throws로 적은 것 + 자동 401·400)에 { success: false, timestamp, error } 스키마를 붙인다
+ * - 에러 응답(@throws로 적은 것 + 자동 401·400)에 { success: false, timestamp, error } 스키마를 붙이고,
+ *   설명에 적힌 code마다 messages의 실제 문구로 예시를 만든다
  */
-export function wrapInEnvelope(doc: OpenAPIObject): OpenAPIObject {
+export function wrapInEnvelope(
+  doc: OpenAPIObject,
+  messages: Record<string, string>,
+): OpenAPIObject {
   doc.components ??= {};
   doc.components.schemas ??= {};
   doc.components.schemas.ApiError = {
@@ -43,12 +51,10 @@ export function wrapInEnvelope(doc: OpenAPIObject): OpenAPIObject {
           code: {
             type: 'string',
             description: '에러 종류 (snake_case). 앱은 이 값으로 분기한다',
-            example: 'not_owner',
           },
           message: {
             type: 'string',
             description: '사용자에게 그대로 보여줄 수 있는 한국어 문구',
-            example: '그룹장만 할 수 있어요',
           },
         },
       },
@@ -77,7 +83,12 @@ export function wrapInEnvelope(doc: OpenAPIObject): OpenAPIObject {
 
       for (const [status, res] of Object.entries(responses)) {
         if (/^[45]/.test(status)) {
-          res.content = { 'application/json': { schema: API_ERROR } };
+          res.content = {
+            'application/json': {
+              schema: API_ERROR,
+              examples: errorExamples(res.description ?? '', messages),
+            },
+          };
         }
       }
     }
@@ -96,6 +107,37 @@ function addError(
     description: existing ? `${existing}\n\n${description}` : description,
   };
 }
+
+/** "a: 사유 / b: 사유" 또는 "a / b: 사유"처럼 적은 설명에서 code만 뽑는다 */
+export function codesIn(description: string): string[] {
+  const codes = description
+    .split(/\n\n| \/ /)
+    .map((part) => /^\s*([a-z][a-z_]*)(?::|$)/.exec(part)?.[1])
+    .filter((code): code is string => !!code);
+  return [...new Set(codes)];
+}
+
+function errorExamples(description: string, messages: Record<string, string>) {
+  return Object.fromEntries(
+    codesIn(description).map((code) => {
+      const message = messages[code];
+      if (!message) missingMessage.warn(`Swagger: ${code}의 문구가 없음`);
+      return [
+        code,
+        {
+          summary: code,
+          value: {
+            success: false,
+            timestamp: '2026-12-05T03:07:35.938Z',
+            error: { code, message: message ?? '' },
+          },
+        },
+      ];
+    }),
+  );
+}
+
+const missingMessage = new Logger('Swagger');
 
 const envelope = (data: Schema): Schema => ({
   type: 'object',

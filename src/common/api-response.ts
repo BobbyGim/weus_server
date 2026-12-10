@@ -14,6 +14,13 @@ import type { Response } from 'express';
 import { map } from 'rxjs';
 import { InvalidCursorError } from './pagination';
 
+/** 기능과 상관없이 나가는 에러 문구 */
+export const COMMON_ERRORS = {
+  unauthorized: '다시 로그인해 주세요',
+  invalid_cursor: '목록을 처음부터 다시 불러와 주세요',
+  internal_error: '잠시 후 다시 시도해 주세요',
+};
+
 /**
  * 모든 응답은 같은 틀이다.
  *   성공: { success: true,  timestamp, data }         — 돌려줄 게 없으면 data: null
@@ -75,7 +82,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         res,
         HttpStatus.BAD_REQUEST,
         'invalid_cursor',
-        '목록을 처음부터 다시 불러와 주세요',
+        COMMON_ERRORS.invalid_cursor,
       );
     }
 
@@ -107,7 +114,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       res,
       HttpStatus.INTERNAL_SERVER_ERROR,
       'internal_error',
-      '잠시 후 다시 시도해 주세요',
+      COMMON_ERRORS.internal_error,
     );
   }
 }
