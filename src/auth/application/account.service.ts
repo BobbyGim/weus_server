@@ -9,8 +9,15 @@ import { AuthError } from '../domain/auth-error';
 import { AuthGateway } from '../domain/auth.gateway';
 import { WithdrawalRepository } from '../domain/withdrawal.repository';
 
-/** 탈퇴한 이메일로 다시 가입하려면 기다려야 하는 기간 */
+/** 탈퇴한 이메일로 다시 가입하려면 기다려야 하는 기간. 익명화도 이 기간이 지난 계정만 한다 */
 export const REJOIN_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * 재가입 대기 기간. 로컬 테스트용으로 REJOIN_WAIT_MINUTES(분)를 주면 그 값을 쓴다.
+ * 익명화 크론은 이 값을 따르지 않는다 (DB가 운영과 같아서, 로컬 서버가 운영 계정을 일찍 지우면 안 된다)
+ */
+const rejoinWaitMs = () =>
+  Number(process.env.REJOIN_WAIT_MINUTES) * 60_000 || REJOIN_WAIT_MS;
 
 @Injectable()
 export class AccountService {
@@ -51,7 +58,7 @@ export class AccountService {
   }
 
   private withdrewRecently(email: string, now = new Date()) {
-    const since = new Date(now.getTime() - REJOIN_WAIT_MS);
+    const since = new Date(now.getTime() - rejoinWaitMs());
     return this.withdrawals.withdrewSince(email, since);
   }
 

@@ -96,3 +96,31 @@ describe('AccountService.signIn', () => {
     ).rejects.toMatchObject({ code: 'too_many_requests' });
   });
 });
+
+describe('REJOIN_WAIT_MINUTES', () => {
+  afterEach(() => delete process.env.REJOIN_WAIT_MINUTES);
+
+  it('주면 재가입 대기 기간을 그 분으로 바꾼다 (익명화는 그대로 7일)', async () => {
+    process.env.REJOIN_WAIT_MINUTES = '1';
+    const withdrewSince = jest.fn().mockResolvedValue(false);
+    const anonymizeWithdrawnBefore = jest.fn().mockResolvedValue(0);
+    const service = new AccountService(
+      { signUp: jest.fn() } as unknown as AuthGateway,
+      {
+        withdrewSince,
+        anonymizeWithdrawnBefore,
+      } as unknown as WithdrawalRepository,
+    );
+
+    await service.signUp(input, {}, NOW);
+    await service.anonymizeWithdrawn(NOW);
+
+    expect(withdrewSince).toHaveBeenCalledWith(
+      input.email,
+      new Date(NOW.getTime() - 60_000),
+    );
+    expect(anonymizeWithdrawnBefore).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - REJOIN_WAIT_MS),
+    );
+  });
+});
