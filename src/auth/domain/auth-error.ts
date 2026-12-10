@@ -10,6 +10,7 @@ export type AuthErrorCode =
   | 'signup_disabled'
   | 'user_banned'
   | 'rejoin_too_soon'
+  | 'account_withdrawn'
   | 'auth_unavailable';
 
 export class AuthError extends Error {

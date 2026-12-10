@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { ClientContext, SignUpResult } from '../domain/auth.entity';
+import {
+  AuthSession,
+  ClientContext,
+  SignUpResult,
+} from '../domain/auth.entity';
 import { AuthError } from '../domain/auth-error';
 import { AuthGateway } from '../domain/auth.gateway';
 import { WithdrawalRepository } from '../domain/withdrawal.repository';
@@ -22,10 +26,33 @@ export class AccountService {
     client: ClientContext,
     now = new Date(),
   ): Promise<SignUpResult> {
-    const since = new Date(now.getTime() - REJOIN_WAIT_MS);
-    if (await this.withdrawals.withdrewSince(input.email, since))
+    if (await this.withdrewRecently(input.email, now))
       throw new AuthError('rejoin_too_soon');
     return this.auth.signUp(input, client);
+  }
+
+  async signIn(
+    input: { email: string; password: string },
+    client: ClientContext,
+  ): Promise<AuthSession> {
+    try {
+      return await this.auth.signIn(input, client);
+    } catch (e) {
+      // 탈퇴하면 계정 이메일이 바뀌어 Supabase는 "없는 이메일"로 답한다.
+      // 재가입 대기 기간 안으로만 본다: 그 뒤엔 같은 이메일로 새 계정이 있을 수 있어, 비밀번호만 틀린 사람에게 탈퇴라고 하면 안 된다
+      if (
+        e instanceof AuthError &&
+        e.code === 'invalid_credentials' &&
+        (await this.withdrewRecently(input.email))
+      )
+        throw new AuthError('account_withdrawn');
+      throw e;
+    }
+  }
+
+  private withdrewRecently(email: string, now = new Date()) {
+    const since = new Date(now.getTime() - REJOIN_WAIT_MS);
+    return this.withdrawals.withdrewSince(email, since);
   }
 
   withdraw(userId: string): Promise<void> {

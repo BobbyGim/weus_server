@@ -29,6 +29,7 @@ const responses: Record<AuthErrorCode, [HttpStatus, string]> = {
     HttpStatus.FORBIDDEN,
     '탈퇴한 이메일은 7일이 지나야 다시 가입할 수 있어요',
   ],
+  account_withdrawn: [HttpStatus.FORBIDDEN, '탈퇴한 회원입니다'],
   auth_unavailable: [HttpStatus.BAD_GATEWAY, '잠시 후 다시 시도해 주세요'],
 };
 

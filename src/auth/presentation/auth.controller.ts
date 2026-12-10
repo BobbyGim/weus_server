@@ -46,13 +46,13 @@ export class AuthController {
    *
    * @remarks 세션(accessToken, refreshToken)을 준다. accessToken은 expiresAt까지 쓸 수 있다.
    * @throws {401} invalid_credentials: 이메일 또는 비밀번호가 틀림 (가입 안 된 이메일 포함)
-   * @throws {403} email_not_confirmed: 이메일 인증 전 / user_banned: 정지된 계정
+   * @throws {403} email_not_confirmed: 이메일 인증 전 / user_banned: 정지된 계정 / account_withdrawn: 탈퇴한 계정 (탈퇴 7일 안, 그 뒤는 invalid_credentials)
    * @throws {429} too_many_requests: 요청이 너무 많음 → 잠시 후 다시
    */
   @Post('login')
   @HttpCode(200)
   signIn(@Body() body: SignInDto, @Ip() ip: string): Promise<AuthSession> {
-    return this.auth.signIn(body, { ip });
+    return this.account.signIn(body, { ip });
   }
 
   /**

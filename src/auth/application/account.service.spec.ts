@@ -1,3 +1,4 @@
+import { AuthError } from '../domain/auth-error';
 import { AuthGateway } from '../domain/auth.gateway';
 import { WithdrawalRepository } from '../domain/withdrawal.repository';
 import { AccountService, REJOIN_WAIT_MS } from './account.service';
@@ -53,5 +54,45 @@ describe('AccountService.anonymizeWithdrawn', () => {
     expect(anonymizeWithdrawnBefore).toHaveBeenCalledWith(
       new Date(NOW.getTime() - REJOIN_WAIT_MS),
     );
+  });
+});
+
+describe('AccountService.signIn', () => {
+  const login = { email: 'a@b.com', password: 'secret1' };
+  function setupSignIn(error: AuthError | null, withdrawn: boolean) {
+    const auth = {
+      signIn: error
+        ? jest.fn().mockRejectedValue(error)
+        : jest.fn().mockResolvedValue({ accessToken: 't' }),
+    };
+    const withdrawals = { withdrewSince: () => Promise.resolve(withdrawn) };
+    return new AccountService(
+      auth as unknown as AuthGateway,
+      withdrawals as unknown as WithdrawalRepository,
+    ).signIn(login, {});
+  }
+
+  it('성공하면 세션을 준다', async () => {
+    await expect(setupSignIn(null, false)).resolves.toEqual({
+      accessToken: 't',
+    });
+  });
+
+  it('없는 이메일인데 탈퇴 기록이 있으면 account_withdrawn', async () => {
+    await expect(
+      setupSignIn(new AuthError('invalid_credentials'), true),
+    ).rejects.toMatchObject({ code: 'account_withdrawn' });
+  });
+
+  it('탈퇴 기록이 없으면 invalid_credentials 그대로', async () => {
+    await expect(
+      setupSignIn(new AuthError('invalid_credentials'), false),
+    ).rejects.toMatchObject({ code: 'invalid_credentials' });
+  });
+
+  it('다른 에러는 그대로', async () => {
+    await expect(
+      setupSignIn(new AuthError('too_many_requests'), true),
+    ).rejects.toMatchObject({ code: 'too_many_requests' });
   });
 });
