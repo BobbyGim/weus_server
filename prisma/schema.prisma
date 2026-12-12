@@ -816,13 +816,29 @@ model bible_books {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model bible_verses {
-  book_id     Int         @db.SmallInt
-  chapter     Int         @db.SmallInt
-  verse       Int         @db.SmallInt
-  text        String
-  bible_books bible_books @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  book_id        Int              @db.SmallInt
+  chapter        Int              @db.SmallInt
+  verse          Int              @db.SmallInt
+  text           String
+  bible_sections bible_sections[]
+  bible_books    bible_books      @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([book_id, chapter, verse])
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model bible_sections {
+  id           Int          @id
+  book_id      Int          @db.SmallInt
+  chapter      Int          @db.SmallInt
+  verse        Int          @db.SmallInt
+  level        Int          @db.SmallInt
+  title        String
+  bible_verses bible_verses @relation(fields: [book_id, chapter, verse], references: [book_id, chapter, verse], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([book_id, chapter])
   @@schema("public")
 }
 
