@@ -802,6 +802,30 @@ model prayer_sessions {
   @@schema("public")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model bible_books {
+  id           Int            @id @db.SmallInt
+  code         String         @unique
+  name         String
+  bible_verses bible_verses[]
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model bible_verses {
+  book_id     Int         @db.SmallInt
+  chapter     Int         @db.SmallInt
+  verse       Int         @db.SmallInt
+  text        String
+  bible_books bible_books @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([book_id, chapter, verse])
+  @@schema("public")
+}
+
 enum aal_level {
   aal1
   aal2
