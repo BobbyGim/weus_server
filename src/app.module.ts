@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
+import { BibleModule } from './bible/bible.module';
 import {
   AllExceptionsFilter,
   ResponseEnvelopeInterceptor,
@@ -27,6 +28,7 @@ import { SchedulesModule } from './schedules/schedules.module';
     ProfilesModule,
     BannersModule,
     PrayersModule,
+    BibleModule,
   ],
   controllers: [AppController],
   providers: [

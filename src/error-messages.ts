@@ -1,4 +1,5 @@
 import { AUTH_ERRORS } from './auth/presentation/auth-error.filter';
+import { BIBLE_ERRORS } from './bible/presentation/bible.controller';
 import { COMMON_ERRORS } from './common/api-response';
 import { GROUP_ERRORS } from './groups/presentation/group-error.filter';
 import { PRAYER_ERRORS } from './prayers/presentation/prayers.controller';
@@ -14,6 +15,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ...messages(GROUP_ERRORS),
   ...PROFILE_ERRORS,
   ...PRAYER_ERRORS,
+  ...BIBLE_ERRORS,
   // 요청마다 문구가 달라지는 것은 실제로 나가는 모양의 예시
   validation_failed: 'limit must not be greater than 50',
   bad_request: 'Validation failed (uuid is expected)',
