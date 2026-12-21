@@ -11,6 +11,7 @@ import {
   AllExceptionsFilter,
   ResponseEnvelopeInterceptor,
 } from './common/api-response';
+import { DevotionsModule } from './devotions/devotions.module';
 import { GroupsModule } from './groups/groups.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrayersModule } from './prayers/prayers.module';
@@ -29,6 +30,7 @@ import { SchedulesModule } from './schedules/schedules.module';
     BannersModule,
     PrayersModule,
     BibleModule,
+    DevotionsModule,
   ],
   controllers: [AppController],
   providers: [
