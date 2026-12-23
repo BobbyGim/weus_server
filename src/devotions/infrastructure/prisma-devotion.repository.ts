@@ -29,7 +29,8 @@ export class PrismaDevotionRepository extends DevotionRepository {
         coalesce((
           select json_agg(t order by t.id desc) from (
             select id, type, passage, meditation, observation, interpretation,
-              application, created_at as "createdAt"
+              application, completed_at is not null as completed,
+              created_at as "createdAt"
             from public.devotions
             where user_id = ${userId}::uuid and type = ${type}
               and (${beforeId ?? null}::bigint is null or id < ${beforeId ?? null}::bigint)
@@ -48,16 +49,19 @@ export class PrismaDevotionRepository extends DevotionRepository {
     // 자동 저장이 몇 초마다 같은 clientId로 덮어쓴다. type이 다르면(다른 글) 건드리지 않는다
     const changed = await this.db.$executeRaw`
       insert into public.devotions (user_id, client_id, type, passage,
-        meditation, observation, interpretation, application)
+        meditation, observation, interpretation, application, completed_at)
       values (${userId}::uuid, ${d.clientId}::uuid, ${d.type}, ${d.passage},
         ${d.meditation ?? null}, ${d.observation ?? null},
-        ${d.interpretation ?? null}, ${d.application ?? null})
+        ${d.interpretation ?? null}, ${d.application ?? null},
+        case when ${d.completed ?? false}::boolean then now() end)
       on conflict (user_id, client_id) do update set
         passage = excluded.passage,
         meditation = excluded.meditation,
         observation = excluded.observation,
         interpretation = excluded.interpretation,
-        application = excluded.application
+        application = excluded.application,
+        -- 한 번 다 쓴 글은 그 뒤 자동 저장이 와도 다 쓴 글로 남는다
+        completed_at = coalesce(devotions.completed_at, excluded.completed_at)
       where devotions.type = excluded.type`;
     return changed > 0;
   }

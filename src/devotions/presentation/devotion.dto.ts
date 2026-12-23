@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -52,4 +53,6 @@ export class SaveDevotionDto {
   @IsOptional() @IsString() @MaxLength(5000) interpretation?: string | null;
   /** QT·PBS: 적용 (5000자까지) */
   @IsOptional() @IsString() @MaxLength(5000) application?: string | null;
+  /** 저장 버튼이면 true (다 쓴 글로 표시). 자동 저장은 비운다. 한 번 true가 되면 되돌리지 않는다 */
+  @IsOptional() @IsBoolean() completed?: boolean;
 }

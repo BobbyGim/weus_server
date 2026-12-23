@@ -47,7 +47,8 @@ export class DevotionsController {
    * QT·PBS 저장 (자동 저장 포함)
    *
    * @remarks 앱이 작성 화면마다 만든 `clientId`로 글 전체를 덮어쓴다. 처음 부르면 기록이 생긴다.
-   * 앱은 쓰는 동안 몇 초마다(바뀐 게 있을 때만) 부르고, 저장 버튼을 누를 때 한 번 더 부른다.
+   * 앱은 쓰는 동안 몇 초마다(바뀐 게 있을 때만) 부르고, 저장 버튼을 누를 때 `completed: true`로 한 번 더 부른다.
+   * 목록의 `completed`가 false면 아직 작성 중(자동 저장만 된 글)이다.
    * QT는 `meditation`·`application`, PBS는 `observation`·`interpretation`·`application`을 쓴다 (비워도 된다).
    * @throws {409} devotion_type_mismatch: 같은 clientId가 다른 type(QT↔PBS)으로 이미 있음
    */

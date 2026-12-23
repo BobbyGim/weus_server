@@ -22,6 +22,8 @@ export class Devotion {
   interpretation: string | null;
   /** QT·PBS: 적용 */
   application: string | null;
+  /** 저장 버튼을 눌러 다 쓴 글이면 true, 자동 저장만 된 작성 중인 글이면 false */
+  completed: boolean;
   /**
    * 쓴 시각
    * @example "2026-12-21T03:07:35.938Z"
@@ -54,4 +56,5 @@ export interface NewDevotion {
   observation?: string | null;
   interpretation?: string | null;
   application?: string | null;
+  completed?: boolean;
 }
