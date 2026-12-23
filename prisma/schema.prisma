@@ -757,14 +757,20 @@ model groups {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model profiles {
-  id              String            @id @db.Uuid
-  name            String
-  email           String            @unique
-  created_at      DateTime          @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
-  nickname        String            @unique
-  prayer_sessions prayer_sessions[]
-  users           users             @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                                                 String            @id @db.Uuid
+  name                                               String
+  email                                              String            @unique
+  created_at                                         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at                                         DateTime          @default(now()) @db.Timestamptz(6)
+  nickname                                           String            @unique
+  admin_requests_admin_requests_decided_byToprofiles admin_requests[]  @relation("admin_requests_decided_byToprofiles")
+  admin_requests_admin_requests_user_idToprofiles    admin_requests?   @relation("admin_requests_user_idToprofiles")
+  admins_admins_created_byToprofiles                 admins[]          @relation("admins_created_byToprofiles")
+  admins_admins_revoked_byToprofiles                 admins[]          @relation("admins_revoked_byToprofiles")
+  admins_admins_user_idToprofiles                    admins?           @relation("admins_user_idToprofiles")
+  devotions                                          devotions[]
+  prayer_sessions                                    prayer_sessions[]
+  users                                              users             @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("public")
 }
@@ -816,12 +822,14 @@ model bible_books {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model bible_verses {
-  book_id        Int              @db.SmallInt
-  chapter        Int              @db.SmallInt
-  verse          Int              @db.SmallInt
-  text           String
-  bible_sections bible_sections[]
-  bible_books    bible_books      @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  book_id                                                             Int              @db.SmallInt
+  chapter                                                             Int              @db.SmallInt
+  verse                                                               Int              @db.SmallInt
+  text                                                                String
+  bible_sections                                                      bible_sections[]
+  bible_books                                                         bible_books      @relation(fields: [book_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pbs_weeks_pbs_weeks_book_id_end_chapter_end_verseTobible_verses     pbs_weeks[]      @relation("pbs_weeks_book_id_end_chapter_end_verseTobible_verses")
+  pbs_weeks_pbs_weeks_book_id_start_chapter_start_verseTobible_verses pbs_weeks[]      @relation("pbs_weeks_book_id_start_chapter_start_verseTobible_verses")
 
   @@id([book_id, chapter, verse])
   @@schema("public")
@@ -839,6 +847,81 @@ model bible_sections {
   bible_verses bible_verses @relation(fields: [book_id, chapter, verse], references: [book_id, chapter, verse], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([book_id, chapter])
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model devotions {
+  id             BigInt    @id @default(autoincrement())
+  user_id        String    @db.Uuid
+  client_id      String    @db.Uuid
+  type           String
+  passage        String
+  meditation     String?
+  observation    String?
+  interpretation String?
+  application    String?
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  completed_at   DateTime? @db.Timestamptz(6)
+  profiles       profiles  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, client_id])
+  @@index([user_id, type, id(sort: Desc)], map: "devotions_user_type_id_idx")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model pbs_weeks {
+  id                                                                     BigInt       @id @default(autoincrement())
+  start_date                                                             DateTime     @db.Date
+  end_date                                                               DateTime     @db.Date
+  book_id                                                                Int          @db.SmallInt
+  start_chapter                                                          Int          @db.SmallInt
+  start_verse                                                            Int          @db.SmallInt
+  end_chapter                                                            Int          @db.SmallInt
+  end_verse                                                              Int          @db.SmallInt
+  created_at                                                             DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at                                                             DateTime     @default(now()) @db.Timestamptz(6)
+  bible_verses_pbs_weeks_book_id_end_chapter_end_verseTobible_verses     bible_verses @relation("pbs_weeks_book_id_end_chapter_end_verseTobible_verses", fields: [book_id, end_chapter, end_verse], references: [book_id, chapter, verse], onDelete: NoAction, onUpdate: NoAction, map: "pbs_weeks_end_verse_fkey")
+  bible_verses_pbs_weeks_book_id_start_chapter_start_verseTobible_verses bible_verses @relation("pbs_weeks_book_id_start_chapter_start_verseTobible_verses", fields: [book_id, start_chapter, start_verse], references: [book_id, chapter, verse], onDelete: NoAction, onUpdate: NoAction, map: "pbs_weeks_start_verse_fkey")
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model admin_requests {
+  id                                           BigInt    @id @default(autoincrement())
+  user_id                                      String    @unique(map: "admin_requests_pending_user_idx", where: raw("(status = 'pending'::text)")) @db.Uuid
+  status                                       String    @default("pending")
+  decided_by                                   String?   @db.Uuid
+  created_at                                   DateTime  @default(now()) @db.Timestamptz(6)
+  decided_at                                   DateTime? @db.Timestamptz(6)
+  profiles_admin_requests_decided_byToprofiles profiles? @relation("admin_requests_decided_byToprofiles", fields: [decided_by], references: [id], onUpdate: NoAction)
+  profiles_admin_requests_user_idToprofiles    profiles  @relation("admin_requests_user_idToprofiles", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("public")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model admins {
+  user_id                              String    @id @db.Uuid
+  created_by                           String?   @db.Uuid
+  created_at                           DateTime  @default(now()) @db.Timestamptz(6)
+  revoked_at                           DateTime? @db.Timestamptz(6)
+  revoked_by                           String?   @db.Uuid
+  profiles_admins_created_byToprofiles profiles? @relation("admins_created_byToprofiles", fields: [created_by], references: [id], onUpdate: NoAction)
+  profiles_admins_revoked_byToprofiles profiles? @relation("admins_revoked_byToprofiles", fields: [revoked_by], references: [id], onUpdate: NoAction)
+  profiles_admins_user_idToprofiles    profiles  @relation("admins_user_idToprofiles", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
   @@schema("public")
 }
 
