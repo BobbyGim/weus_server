@@ -4,6 +4,7 @@ import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AdminsModule } from './admins/admins.module';
 import { AuthModule } from './auth/auth.module';
 import { BannersModule } from './banners/banners.module';
 import { BibleModule } from './bible/bible.module';
@@ -24,6 +25,7 @@ import { SchedulesModule } from './schedules/schedules.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
+    AdminsModule,
     GroupsModule,
     SchedulesModule,
     ProfilesModule,

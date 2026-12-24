@@ -1,3 +1,4 @@
+import { ADMIN_ERRORS } from './admins/presentation/admins.controller';
 import { AUTH_ERRORS } from './auth/presentation/auth-error.filter';
 import { BIBLE_ERRORS } from './bible/presentation/bible.controller';
 import { COMMON_ERRORS } from './common/api-response';
@@ -11,6 +12,7 @@ const messages = (table: Record<string, readonly [unknown, string]>) =>
 /** 에러 code → 앱에 나가는 message. Swagger가 응답마다 이 값으로 예시를 만든다 */
 export const ERROR_MESSAGES: Record<string, string> = {
   ...COMMON_ERRORS,
+  ...ADMIN_ERRORS,
   ...messages(AUTH_ERRORS),
   ...messages(GROUP_ERRORS),
   ...PROFILE_ERRORS,
