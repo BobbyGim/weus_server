@@ -13,6 +13,7 @@ import {
   ResponseEnvelopeInterceptor,
 } from './common/api-response';
 import { DevotionsModule } from './devotions/devotions.module';
+import { PbsWeeksModule } from './pbs-weeks/pbs-weeks.module';
 import { GroupsModule } from './groups/groups.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrayersModule } from './prayers/prayers.module';
@@ -33,6 +34,7 @@ import { SchedulesModule } from './schedules/schedules.module';
     PrayersModule,
     BibleModule,
     DevotionsModule,
+    PbsWeeksModule,
   ],
   controllers: [AppController],
   providers: [

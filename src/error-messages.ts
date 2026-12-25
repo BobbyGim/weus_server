@@ -3,6 +3,7 @@ import { AUTH_ERRORS } from './auth/presentation/auth-error.filter';
 import { BIBLE_ERRORS } from './bible/presentation/bible.controller';
 import { COMMON_ERRORS } from './common/api-response';
 import { GROUP_ERRORS } from './groups/presentation/group-error.filter';
+import { PBS_WEEK_ERRORS } from './pbs-weeks/presentation/pbs-week-error.filter';
 import { PRAYER_ERRORS } from './prayers/presentation/prayers.controller';
 import { PROFILE_ERRORS } from './profiles/presentation/profiles.controller';
 
@@ -15,6 +16,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ...ADMIN_ERRORS,
   ...messages(AUTH_ERRORS),
   ...messages(GROUP_ERRORS),
+  ...messages(PBS_WEEK_ERRORS),
   ...PROFILE_ERRORS,
   ...PRAYER_ERRORS,
   ...BIBLE_ERRORS,
