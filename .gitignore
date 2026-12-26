@@ -33,3 +33,6 @@ coverage
 .claude/skills
 .windsurf
 skills-lock.json
+
+# Supabase CLI 연결 정보
+supabase/.temp/
