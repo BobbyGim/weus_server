@@ -2,6 +2,7 @@ import { ADMIN_ERRORS } from './admins/presentation/admins.controller';
 import { AUTH_ERRORS } from './auth/presentation/auth-error.filter';
 import { BANNER_ERRORS } from './banners/presentation/banner-error.filter';
 import { BIBLE_ERRORS } from './bible/presentation/bible.controller';
+import { DEVOTION_ERRORS } from './devotions/presentation/devotion-error.filter';
 import { COMMON_ERRORS } from './common/api-response';
 import { GROUP_ERRORS } from './groups/presentation/group-error.filter';
 import { PBS_WEEK_ERRORS } from './pbs-weeks/presentation/pbs-week-error.filter';
@@ -17,6 +18,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ...ADMIN_ERRORS,
   ...messages(AUTH_ERRORS),
   ...messages(GROUP_ERRORS),
+  ...messages(DEVOTION_ERRORS),
   ...messages(PBS_WEEK_ERRORS),
   ...messages(BANNER_ERRORS),
   ...PROFILE_ERRORS,
