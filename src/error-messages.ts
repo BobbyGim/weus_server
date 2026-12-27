@@ -1,5 +1,6 @@
 import { ADMIN_ERRORS } from './admins/presentation/admins.controller';
 import { AUTH_ERRORS } from './auth/presentation/auth-error.filter';
+import { BANNER_ERRORS } from './banners/presentation/banner-error.filter';
 import { BIBLE_ERRORS } from './bible/presentation/bible.controller';
 import { COMMON_ERRORS } from './common/api-response';
 import { GROUP_ERRORS } from './groups/presentation/group-error.filter';
@@ -17,6 +18,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ...messages(AUTH_ERRORS),
   ...messages(GROUP_ERRORS),
   ...messages(PBS_WEEK_ERRORS),
+  ...messages(BANNER_ERRORS),
   ...PROFILE_ERRORS,
   ...PRAYER_ERRORS,
   ...BIBLE_ERRORS,

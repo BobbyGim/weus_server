@@ -14,8 +14,8 @@ export class BannersController {
   /**
    * 홈 배너 목록
    *
-   * @remarks 지금 노출 기간인 배너만 정해진 순서대로 준다. 노출 시작·종료 시각은 정확히 지켜진다.
-   * 서버가 5분 캐시해서, 관리자가 배너를 새로 넣거나 고치면 최대 5분 늦게 반영된다.
+   * @remarks 지금 노출 기간인 배너만 sortOrder 작은 순, 같으면 최근 생성 순으로 준다. 노출 시작·종료 시각은 정확히 지켜진다.
+   * 서버가 5분 캐시해서, 관리자 API(POST·PATCH /admin/banners)로 고치면 바로, DB를 직접 고치면 최대 5분 늦게 반영된다.
    * 응답에 Cache-Control: private, max-age=60 이 붙는다. 노출 기간이 끝난 배너가 앱에 1분 넘게 남지 않게 짧게 둔다.
    */
   @Get()
